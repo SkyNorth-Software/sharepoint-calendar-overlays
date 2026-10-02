@@ -12,6 +12,13 @@ Events use a subtle tint derived from the calendar color, in addition to the
 colored left band. Selecting an event opens its SharePoint display form. The
 web part does not modify list data.
 
+## Example
+
+The screenshot shows a month view with multiple color-coded calendars and the
+calendar configuration panel.
+
+![Calendar Overlays month view with color-coded events and the configuration panel](docs/images/calendar-overlay-example.png)
+
 ## Configure calendars
 
 Open the web-part property pane. The site address defaults to the current site;
