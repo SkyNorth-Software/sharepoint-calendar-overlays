@@ -1,6 +1,18 @@
 import * as React from 'react';
 import * as ReactDom from 'react-dom';
 import {
+  DefaultButton,
+  Dropdown,
+  Label,
+  MessageBar,
+  MessageBarType,
+  PrimaryButton,
+  Separator,
+  Stack,
+  Text,
+  TextField
+} from '@fluentui/react';
+import {
   IPropertyPaneCustomFieldProps,
   IPropertyPaneField,
   PropertyPaneFieldType
@@ -252,46 +264,39 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   }
 
   public render(): React.ReactElement<IPropertyPaneCalendarPickerProps> {
-    const controlStyle: React.CSSProperties = { boxSizing: 'border-box', display: 'block', marginBottom: 12, width: '100%' };
-    const inputStyle: React.CSSProperties = { ...controlStyle, minHeight: 32, padding: '4px 8px' };
-    const labelStyle: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 };
-    const buttonStyle: React.CSSProperties = { cursor: 'pointer', minHeight: 32, padding: '4px 10px' };
-
     return (
-      <div>
-        <p style={{ fontSize: 12, lineHeight: 1.45, margin: '0 0 12px' }}>
+      <Stack tokens={{ childrenGap: 12 }}>
+        <Text variant="small">
           Choose Events lists on this site or another site in your tenant. You need at least read access to each list.
-        </p>
+        </Text>
 
-        <label htmlFor="calendar-site-url" style={labelStyle}>Site address</label>
-        <input
-          id="calendar-site-url"
+        <TextField
+          label="Site address"
           type="url"
           value={this.state.siteUrl}
-          onChange={event => this.setState({ siteUrl: event.currentTarget.value, lists: [], selectedListId: '', message: '', error: '' })}
-          style={inputStyle}
+          onChange={(_event, value) => this.setState({ siteUrl: value || '', lists: [], selectedListId: '', message: '', error: '' })}
           placeholder="https://contoso.sharepoint.com/sites/team"
         />
-        <button type="button" onClick={() => this._loadLists(this.state.siteUrl)} disabled={this.state.loading} style={{ ...buttonStyle, marginBottom: 12 }}>
-          {this.state.loading ? 'Loading lists...' : 'Load Events lists'}
-        </button>
+        <DefaultButton
+          text={this.state.loading ? 'Loading lists...' : 'Load Events lists'}
+          onClick={() => this._loadLists(this.state.siteUrl)}
+          disabled={this.state.loading}
+        />
 
-        <label htmlFor="calendar-list" style={labelStyle}>Events list</label>
-        <select
-          id="calendar-list"
-          value={this.state.selectedListId}
-          onChange={event => this.setState({ selectedListId: event.currentTarget.value })}
+        <Dropdown
+          label="Events list"
+          selectedKey={this.state.selectedListId || undefined}
+          onChange={(_event, option) => this.setState({ selectedListId: option ? String(option.key) : '' })}
           disabled={this.state.loading || this.state.lists.length === 0}
-          style={inputStyle}
-        >
-          {this.state.lists.length === 0 && <option value="">No Events lists loaded</option>}
-          {this.state.lists.map(list => <option key={list.id} value={list.id}>{list.title}</option>)}
-        </select>
+          options={this.state.lists.length > 0
+            ? this.state.lists.map(list => ({ key: list.id, text: list.title }))
+            : [{ key: '', text: 'No Events lists loaded' }]}
+        />
 
-        <label htmlFor="calendar-color" style={labelStyle}>Calendar color</label>
-        <div style={{ alignItems: 'center', display: 'flex', gap: 8, marginBottom: 12 }}>
+        <div>
+          <Label>Calendar color</Label>
+          <Stack horizontal wrap verticalAlign="center" tokens={{ childrenGap: 8 }}>
           <input
-            id="calendar-color"
             type="color"
             value={this.state.color}
             onChange={event => this.setState({ color: event.currentTarget.value.toUpperCase(), colorHex: event.currentTarget.value.toUpperCase(), colorHexError: '' })}
@@ -308,33 +313,38 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
               style={{ backgroundColor: color, border: this.state.color.toLowerCase() === color.toLowerCase() ? '2px solid #202927' : '1px solid #cbd5d1', borderRadius: 2, cursor: 'pointer', height: 22, padding: 0, width: 22 }}
             />
           ))}
+          </Stack>
         </div>
-        <label htmlFor="calendar-color-hex" style={labelStyle}>Hex color</label>
-        <input
-          id="calendar-color-hex"
-          type="text"
+        <TextField
+          label="Hex color"
           value={this.state.colorHex}
-          onChange={event => this._setNewColorHex(event.currentTarget.value)}
+          onChange={(_event, value) => this._setNewColorHex(value || '')}
           onBlur={this._validateNewColorHex}
-          aria-invalid={!!this.state.colorHexError}
           placeholder="#176B59"
           maxLength={7}
-          style={inputStyle}
+          errorMessage={this.state.colorHexError}
         />
-        {this.state.colorHexError && <div role="alert" style={{ color: '#7a271a', fontSize: 11, margin: '-8px 0 12px' }}>{this.state.colorHexError}</div>}
 
-        <button type="button" onClick={this._addCalendar} disabled={!this.state.selectedListId || !/^#[0-9A-F]{6}$/i.test(this.state.colorHex)} style={{ ...buttonStyle, marginBottom: 16 }}>
-          Add calendar
-        </button>
+        <PrimaryButton
+          text="Add calendar"
+          onClick={this._addCalendar}
+          disabled={!this.state.selectedListId || !/^#[0-9A-F]{6}$/i.test(this.state.colorHex)}
+        />
 
-        {this.state.error && <div role="alert" style={{ borderLeft: '3px solid #b42318', color: '#7a271a', fontSize: 12, marginBottom: 12, padding: '6px 8px' }}>{this.state.error}</div>}
-        {this.state.message && <div aria-live="polite" style={{ color: '#176b59', fontSize: 12, marginBottom: 12 }}>{this.state.message}</div>}
+        {this.state.error && <MessageBar messageBarType={MessageBarType.error}>{this.state.error}</MessageBar>}
+        {this.state.message && <MessageBar messageBarType={MessageBarType.success}>{this.state.message}</MessageBar>}
 
-        <div style={{ borderTop: '1px solid #d6ddda', paddingTop: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Calendars on this web part ({this.state.calendars.length})</div>
-          {this.state.calendars.length === 0 && <div style={{ color: '#5c6b66', fontSize: 12 }}>No calendars added yet.</div>}
+        <Separator><Text variant="mediumPlus">Calendars on this web part ({this.state.calendars.length})</Text></Separator>
+        {this.state.calendars.length === 0 && <Text variant="small">No calendars added yet.</Text>}
+        <Stack tokens={{ childrenGap: 4 }}>
           {this.state.calendars.map((calendar, index) => (
-            <div key={`${calendar.siteUrl || this.props.currentSiteUrl}-${calendar.id}`} style={{ alignItems: 'center', borderBottom: '1px solid #edf0ee', display: 'flex', gap: 8, padding: '8px 0' }}>
+            <Stack
+              horizontal
+              verticalAlign="center"
+              tokens={{ childrenGap: 8 }}
+              key={`${calendar.siteUrl || this.props.currentSiteUrl}-${calendar.id}`}
+              styles={{ root: { borderBottom: '1px solid #edf0ee', padding: '8px 0' } }}
+            >
               <input
                 type="color"
                 value={calendar.color}
@@ -342,12 +352,11 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
                 aria-label={`Change ${calendar.displayName} color`}
                 style={{ border: 0, flex: '0 0 28px', height: 28, padding: 1, width: 28 }}
               />
-              <input
-                type="text"
+              <TextField
                 value={this.state.calendarHexValues[this._calendarKey(calendar)] || calendar.color.toUpperCase()}
-                aria-label={`${calendar.displayName} hex color`}
+                ariaLabel={`${calendar.displayName} hex color`}
                 maxLength={7}
-                onChange={event => this._updateExistingColorDraft(calendar, event.currentTarget.value)}
+                onChange={(_event, value) => this._updateExistingColorDraft(calendar, value || '')}
                 onBlur={() => this._setExistingColorFromHex(index)}
                 onKeyDown={event => {
                   if (event.key === 'Enter') {
@@ -355,17 +364,22 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
                     event.currentTarget.blur();
                   }
                 }}
-                style={{ flex: '0 0 78px', minHeight: 28, padding: '2px 4px', width: 78 }}
+                styles={{ root: { flex: '0 0 78px', width: 78 }, fieldGroup: { height: 28 }, field: { padding: '2px 4px' } }}
               />
-              <span style={{ flex: '1 1 auto', fontSize: 12, minWidth: 0, overflowWrap: 'anywhere' }}>
-                <strong>{calendar.displayName}</strong>
-                <span style={{ color: '#5c6b66', display: 'block', fontSize: 10 }}>{this._siteLabel(calendar.siteUrl)}</span>
-              </span>
-              <button type="button" onClick={() => this._removeCalendar(index)} aria-label={`Remove ${calendar.displayName}`} style={{ ...buttonStyle, minHeight: 28, padding: '2px 7px' }}>Remove</button>
-            </div>
+              <Stack styles={{ root: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' } }}>
+                <Text variant="small" block>{calendar.displayName}</Text>
+                <Text variant="tiny" block>{this._siteLabel(calendar.siteUrl)}</Text>
+              </Stack>
+              <DefaultButton
+                text="Remove"
+                ariaLabel={`Remove ${calendar.displayName}`}
+                onClick={() => this._removeCalendar(index)}
+                styles={{ root: { minWidth: 0, padding: '0 7px' } }}
+              />
+            </Stack>
           ))}
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     );
   }
 }
