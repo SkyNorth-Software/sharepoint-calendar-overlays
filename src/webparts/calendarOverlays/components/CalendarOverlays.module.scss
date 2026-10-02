@@ -1,0 +1,237 @@
+.calendarOverlays {
+  color: "[theme:bodyText, default: #202927]";
+  color: var(--calendar-overlays-body-text, var(--bodyText));
+  background-color: "[theme:bodyBackground, default: #ffffff]";
+  background-color: var(--calendar-overlays-body-background, var(--bodyBackground));
+  font-family: "Segoe UI", sans-serif;
+}
+
+.header,
+.monthControls,
+.calendarFilters {
+  align-items: center;
+  display: flex;
+}
+
+.header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.monthControls {
+  gap: 10px;
+
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    min-width: 180px;
+    text-align: center;
+  }
+
+  button {
+    background-color: "[theme:bodyBackground, default: #ffffff]";
+    background-color: var(--calendar-overlays-body-background, var(--bodyBackground));
+    border: 1px solid "[theme:neutralTertiaryAlt, default: #c9d2cf]";
+    border-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+    border-radius: 3px;
+    color: "[theme:bodyText, default: #263632]";
+    color: var(--calendar-overlays-body-text, var(--bodyText));
+    cursor: pointer;
+    min-height: 34px;
+    padding: 0 10px;
+  }
+}
+
+.todayButton {
+  background-color: "[theme:primaryButtonBackground, default: #176b59]";
+  background-color: var(--calendar-overlays-primary-button-background, var(--primaryButtonBackground));
+  border: 1px solid "[theme:primaryButtonBackground, default: #176b59]";
+  border-color: var(--calendar-overlays-primary-button-background, var(--primaryButtonBackground));
+  border-radius: 3px;
+  color: "[theme:primaryButtonText, default: #ffffff]";
+  color: var(--calendar-overlays-primary-button-text, var(--primaryButtonText));
+  cursor: pointer;
+  min-height: 34px;
+  padding: 0 14px;
+}
+
+.calendarFilters {
+  border-bottom: 1px solid "[theme:neutralLight, default: #dce3e0]";
+  border-bottom-color: var(--calendar-overlays-neutral-light, var(--neutralLight));
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 0 10px;
+}
+
+.calendarFilter,
+.calendarFilterHidden {
+  align-items: center;
+  background-color: "[theme:neutralLighterAlt, default: #f3f7f5]";
+  background-color: var(--calendar-overlays-neutral-lighter-alt, var(--neutralLighterAlt));
+  border: 1px solid "[theme:neutralLight, default: #dce3e0]";
+  border-color: var(--calendar-overlays-neutral-light, var(--neutralLight));
+  border-radius: 3px;
+  color: "[theme:bodyText, default: #24322e]";
+  color: var(--calendar-overlays-body-text, var(--bodyText));
+  cursor: pointer;
+  display: inline-flex;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 9px;
+}
+
+.calendarFilterHidden {
+  background-color: "[theme:bodyBackground, default: #ffffff]";
+  background-color: var(--calendar-overlays-body-background, var(--bodyBackground));
+  color: "[theme:disabledText, default: #687571]";
+  color: var(--calendar-overlays-disabled-text, var(--disabledText));
+  opacity: 0.68;
+}
+
+.swatch {
+  border-radius: 2px;
+  display: inline-block;
+  height: 11px;
+  width: 11px;
+}
+
+.grid {
+  border-bottom: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
+  border-bottom-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+  border-left: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
+  border-left-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekday {
+  background-color: "[theme:neutralLighter, default: #edf3f0]";
+  background-color: var(--calendar-overlays-neutral-lighter, var(--neutralLighter));
+  border-right: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
+  border-right-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+  border-top: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
+  border-top-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+  color: "[theme:bodySubtext, default: #44534e]";
+  color: var(--calendar-overlays-body-subtext, var(--bodySubtext));
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 6px;
+  text-align: right;
+}
+
+.dayCell,
+.dayCellOutside {
+  background-color: "[theme:bodyBackground, default: #ffffff]";
+  background-color: var(--calendar-overlays-body-background, var(--bodyBackground));
+  border-right: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
+  border-right-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+  border-top: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
+  border-top-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
+  min-height: 104px;
+  min-width: 0;
+  padding: 5px;
+}
+
+.dayCellOutside {
+  background-color: "[theme:neutralLighterAlt, default: #f7f9f8]";
+  background-color: var(--calendar-overlays-neutral-lighter-alt, var(--neutralLighterAlt));
+  color: "[theme:disabledText, default: #929d99]";
+  color: var(--calendar-overlays-disabled-text, var(--disabledText));
+}
+
+.dayNumber {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  text-align: right;
+}
+
+.dayEvents {
+  display: grid;
+  gap: 3px;
+}
+
+.event {
+  background-color: "[theme:neutralLighterAlt, default: #f3f7f5]";
+  background-color: var(--calendar-overlays-neutral-lighter-alt, var(--neutralLighterAlt));
+  border-left: 3px solid;
+  border-radius: 2px;
+  color: "[theme:bodyText, default: #20312c]";
+  color: var(--calendar-overlays-body-text, var(--bodyText));
+  display: block;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow: hidden;
+  padding: 3px 4px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus {
+    filter: brightness(0.94);
+    text-decoration: underline;
+  }
+}
+
+.moreEvents {
+  color: "[theme:bodySubtext, default: #50615b]";
+  color: var(--calendar-overlays-body-subtext, var(--bodySubtext));
+  font-size: 11px;
+  padding-left: 4px;
+}
+
+.message,
+.messageError,
+.loading {
+  border-radius: 3px;
+  margin: 8px 0;
+  padding: 10px 12px;
+}
+
+.message,
+.loading {
+  background-color: "[theme:neutralLighterAlt, default: #f1f6f3]";
+  background-color: var(--calendar-overlays-neutral-lighter-alt, var(--neutralLighterAlt));
+  color: "[theme:bodyText, default: #364740]";
+  color: var(--calendar-overlays-body-text, var(--bodyText));
+}
+
+.messageError {
+  background-color: "[theme:errorBackground, default: #fff3f0]";
+  background-color: var(--calendar-overlays-error-background, var(--errorBackground));
+  border-left: 3px solid "[theme:errorText, default: #b42318]";
+  border-left-color: var(--calendar-overlays-error-text, var(--errorText));
+  color: "[theme:errorText, default: #7a271a]";
+  color: var(--calendar-overlays-error-text, var(--errorText));
+}
+
+@media (max-width: 700px) {
+  .monthControls {
+    gap: 5px;
+
+    h2 {
+      font-size: 16px;
+      min-width: 130px;
+    }
+
+    button {
+      font-size: 11px;
+      padding: 0 6px;
+    }
+  }
+
+  .dayCell,
+  .dayCellOutside {
+    min-height: 80px;
+    padding: 3px;
+  }
+
+  .event {
+    font-size: 10px;
+    padding: 2px;
+  }
+}

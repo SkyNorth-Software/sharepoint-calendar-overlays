@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/config.2.0.schema.json",
+  "version": "2.0",
+  "bundles": {
+    "calendar-overlays-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/calendarOverlays/CalendarOverlaysWebPart.js",
+          "manifest": "./src/webparts/calendarOverlays/CalendarOverlaysWebPart.manifest.json"
+        }
+      ]
+    }
+  },
+  "externals": {},
+  "localizedResources": {
+    "CalendarOverlaysWebPartStrings": "lib/webparts/calendarOverlays/loc/{locale}.js"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "whichFolder": "subdir",
+    "solutionName": "sharepoint-calendar-overlays",
+    "environment": "spo",
+    "packageManager": "npm",
+    "useGulp": false,
+    "componentType": "webpart",
+    "template": "react",
+    "componentName": "CalendarOverlays",
+    "componentDescription": "Read-only month view across owner-configured SharePoint event calendars",
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "22.14.0",
+    "sdksVersions": {},
+    "version": "1.23.2",
+    "libraryName": "sharepoint-calendar-overlays",
+    "libraryId": "451c2939-02ad-42cc-bb8d-cd16efccbf90",
+    "solutionShortDescription": "sharepoint-calendar-overlays description",
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false
+  }
+}

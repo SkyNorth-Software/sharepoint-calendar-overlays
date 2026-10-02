@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "sharepoint-calendar-overlays-client-side-solution",
+    "id": "451c2939-02ad-42cc-bb8d-cd16efccbf90",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.23.2"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "sharepoint-calendar-overlays description"
+      },
+      "longDescription": {
+        "default": "sharepoint-calendar-overlays description"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "sharepoint-calendar-overlays Feature",
+        "description": "The feature that activates elements of the sharepoint-calendar-overlays solution.",
+        "id": "f0b3a8f8-ed9f-410a-86c7-4d7405089ccf",
+        "version": "1.0.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/sharepoint-calendar-overlays.sppkg"
+  }
+}
