@@ -276,11 +276,13 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
           value={this.state.siteUrl}
           onChange={(_event, value) => this.setState({ siteUrl: value || '', lists: [], selectedListId: '', message: '', error: '' })}
           placeholder="https://contoso.sharepoint.com/sites/team"
+          styles={{ fieldGroup: { borderRadius: 4 } }}
         />
         <DefaultButton
           text={this.state.loading ? 'Loading lists...' : 'Load Events lists'}
           onClick={() => this._loadLists(this.state.siteUrl)}
           disabled={this.state.loading}
+          styles={{ root: { borderRadius: 4 } }}
         />
 
         <Dropdown
@@ -291,6 +293,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
           options={this.state.lists.length > 0
             ? this.state.lists.map(list => ({ key: list.id, text: list.title }))
             : [{ key: '', text: 'No Events lists loaded' }]}
+          styles={{ dropdown: { borderRadius: 4 }, title: { borderRadius: 4 } }}
         />
 
         <div>
@@ -323,12 +326,14 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
           placeholder="#176B59"
           maxLength={7}
           errorMessage={this.state.colorHexError}
+          styles={{ fieldGroup: { borderRadius: 4 } }}
         />
 
         <PrimaryButton
           text="Add calendar"
           onClick={this._addCalendar}
           disabled={!this.state.selectedListId || !/^#[0-9A-F]{6}$/i.test(this.state.colorHex)}
+          styles={{ root: { borderRadius: 4 } }}
         />
 
         {this.state.error && <MessageBar messageBarType={MessageBarType.error}>{this.state.error}</MessageBar>}
@@ -364,7 +369,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
                     event.currentTarget.blur();
                   }
                 }}
-                styles={{ root: { flex: '0 0 78px', width: 78 }, fieldGroup: { height: 28 }, field: { padding: '2px 4px' } }}
+                styles={{ root: { flex: '0 0 78px', width: 78 }, fieldGroup: { borderRadius: 4, height: 28 }, field: { padding: '2px 4px' } }}
               />
               <Stack styles={{ root: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' } }}>
                 <Text variant="small" block>{calendar.displayName}</Text>
@@ -374,7 +379,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
                 text="Remove"
                 ariaLabel={`Remove ${calendar.displayName}`}
                 onClick={() => this._removeCalendar(index)}
-                styles={{ root: { minWidth: 0, padding: '0 7px' } }}
+                styles={{ root: { borderRadius: 4, minWidth: 0, padding: '0 7px' } }}
               />
             </Stack>
           ))}

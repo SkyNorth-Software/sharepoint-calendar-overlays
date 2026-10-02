@@ -57,6 +57,8 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
       '--calendar-overlays-body-text': semanticColors?.bodyText,
       '--calendar-overlays-body-subtext': semanticColors?.bodySubtext,
       '--calendar-overlays-disabled-text': semanticColors?.disabledText,
+      '--calendar-overlays-weekday-background': this._themeVariant?.palette?.themeLighter,
+      '--calendar-overlays-outside-day-background': this._themeVariant?.palette?.neutralLighter,
       '--calendar-overlays-primary-button-text': semanticColors?.primaryButtonText,
       '--calendar-overlays-primary-button-background': semanticColors?.primaryButtonBackground,
       '--calendar-overlays-link': semanticColors?.link,

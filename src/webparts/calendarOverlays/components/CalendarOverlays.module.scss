@@ -7,19 +7,23 @@
 }
 
 .header,
-.monthControls,
 .calendarFilters {
   align-items: center;
   display: flex;
 }
 
 .header {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   margin-bottom: 12px;
 }
 
 .monthControls {
+  align-items: center;
+  display: flex;
   gap: 10px;
+  grid-column: 2;
+  justify-self: center;
 
   h2 {
     font-size: 20px;
@@ -28,22 +32,19 @@
     min-width: 180px;
     text-align: center;
   }
+}
 
-  button {
-    background-color: "[theme:bodyBackground, default: #ffffff]";
-    background-color: var(--calendar-overlays-body-background, var(--bodyBackground));
-    border: 1px solid "[theme:neutralTertiaryAlt, default: #c9d2cf]";
-    border-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
-    border-radius: 3px;
-    color: "[theme:bodyText, default: #263632]";
-    color: var(--calendar-overlays-body-text, var(--bodyText));
-    cursor: pointer;
-    min-height: 34px;
-    padding: 0 10px;
-  }
+.navigationButton {
+  border-radius: 4px;
+  color: "[theme:bodyText, default: #263632]";
+  color: var(--calendar-overlays-body-text, var(--bodyText));
+  height: 36px;
+  width: 36px;
 }
 
 .todayButton {
+  grid-column: 3;
+  justify-self: end;
   background-color: "[theme:primaryButtonBackground, default: #176b59]";
   background-color: var(--calendar-overlays-primary-button-background, var(--primaryButtonBackground));
   border: 1px solid "[theme:primaryButtonBackground, default: #176b59]";
@@ -107,8 +108,7 @@
 }
 
 .weekday {
-  background-color: "[theme:neutralLighter, default: #edf3f0]";
-  background-color: var(--calendar-overlays-neutral-lighter, var(--neutralLighter));
+  background-color: var(--calendar-overlays-weekday-background, #eaf3f1);
   border-right: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
   border-right-color: var(--calendar-overlays-neutral-tertiary-alt, var(--neutralTertiaryAlt));
   border-top: 1px solid "[theme:neutralTertiaryAlt, default: #cbd5d1]";
@@ -135,8 +135,8 @@
 }
 
 .dayCellOutside {
-  background-color: "[theme:neutralLighterAlt, default: #f7f9f8]";
-  background-color: var(--calendar-overlays-neutral-lighter-alt, var(--neutralLighterAlt));
+  background-color: "[theme:neutralLighter, default: #f1f5f3]";
+  background-color: var(--calendar-overlays-outside-day-background, #f1f5f3);
   color: "[theme:disabledText, default: #929d99]";
   color: var(--calendar-overlays-disabled-text, var(--disabledText));
 }
@@ -218,10 +218,11 @@
       min-width: 130px;
     }
 
-    button {
-      font-size: 11px;
-      padding: 0 6px;
-    }
+  }
+
+  .navigationButton {
+    height: 32px;
+    width: 32px;
   }
 
   .dayCell,

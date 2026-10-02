@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { IconButton } from '@fluentui/react';
 import styles from './CalendarOverlays.module.scss';
 import type { ICalendarEvent, ICalendarOverlaysProps, ICalendarSource } from './ICalendarOverlaysProps';
 
@@ -162,9 +163,21 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
       <section className={styles.calendarOverlays} aria-label="SharePoint calendar overlays">
         <header className={styles.header}>
           <div className={styles.monthControls}>
-            <button type="button" onClick={() => this._changeMonth(-1)} aria-label="Previous month">Previous</button>
+            <IconButton
+              className={styles.navigationButton}
+              ariaLabel="Previous month"
+              title="Previous month"
+              iconProps={{ iconName: 'ChevronLeft' }}
+              onClick={() => this._changeMonth(-1)}
+            />
             <h2>{this.state.month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
-            <button type="button" onClick={() => this._changeMonth(1)} aria-label="Next month">Next</button>
+            <IconButton
+              className={styles.navigationButton}
+              ariaLabel="Next month"
+              title="Next month"
+              iconProps={{ iconName: 'ChevronRight' }}
+              onClick={() => this._changeMonth(1)}
+            />
           </div>
           <button type="button" className={styles.todayButton} onClick={() => this.setState({ month: new Date(now.getFullYear(), now.getMonth(), 1) }, () => this._loadMonth())}>Today</button>
         </header>
