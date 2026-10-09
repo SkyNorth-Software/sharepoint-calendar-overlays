@@ -1,15 +1,19 @@
 import * as React from 'react';
-import { IconButton } from '@fluentui/react';
+import { DefaultButton, Dialog, DialogFooter, DialogType, IconButton } from '@fluentui/react';
 import styles from './CalendarOverlays.module.scss';
+import type { ICalendarNewEventLink } from '../CalendarEventLinks';
 import type { ICalendarEvent, ICalendarOverlaysProps, ICalendarSource } from './ICalendarOverlaysProps';
+import { calendarSourceKey, calendarSourceLabel } from './ICalendarOverlaysProps';
 
 interface ICalendarOverlaysState {
   month: Date;
   events: ICalendarEvent[];
   displayNames: { [calendarId: string]: string };
+  newEventLinks: ICalendarNewEventLink[];
   visibleCalendarIds: string[];
   loading: boolean;
   error: string;
+  selectedEvent?: ICalendarEvent;
 }
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -36,7 +40,8 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
       month: new Date(now.getFullYear(), now.getMonth(), 1),
       events: [],
       displayNames: this._displayNames(parsed.sources),
-      visibleCalendarIds: parsed.sources.map(source => source.id),
+      newEventLinks: [],
+      visibleCalendarIds: parsed.sources.map(calendarSourceKey),
       loading: false,
       error: parsed.error
     };
@@ -51,7 +56,9 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
       const parsed = this._parseCalendars(this.props.calendarsJson);
       this.setState({
         displayNames: this._displayNames(parsed.sources),
-        visibleCalendarIds: parsed.sources.map(source => source.id),
+        newEventLinks: [],
+        selectedEvent: undefined,
+        visibleCalendarIds: parsed.sources.map(calendarSourceKey),
         error: parsed.error
       }, () => this._loadMonth());
     }
@@ -68,7 +75,7 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
         throw new Error('Calendar configuration must be a JSON array.');
       }
 
-      const sources = parsed.map((entry: { id?: unknown; name?: unknown; displayName?: unknown; color?: unknown; siteUrl?: unknown }) => {
+      const sources = parsed.map((entry: { id?: unknown; name?: unknown; displayName?: unknown; color?: unknown; siteUrl?: unknown; viewId?: unknown; viewTitle?: unknown }) => {
         if (typeof entry.id !== 'string' || !listIdPattern.test(entry.id)) {
           throw new Error('Every calendar needs a valid SharePoint list GUID in "id".');
         }
@@ -82,11 +89,19 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
         if (entry.siteUrl !== undefined && typeof entry.siteUrl !== 'string') {
           throw new Error('Calendar "siteUrl" must be a SharePoint site URL.');
         }
+        if (entry.viewId !== undefined && (typeof entry.viewId !== 'string' || !listIdPattern.test(entry.viewId))) {
+          throw new Error('Calendar "viewId" must be a valid SharePoint view GUID.');
+        }
+        if (entry.viewTitle !== undefined && typeof entry.viewTitle !== 'string') {
+          throw new Error('Calendar "viewTitle" must be text.');
+        }
         return {
           id: entry.id,
           displayName: displayName.trim(),
           color: entry.color,
-          siteUrl: entry.siteUrl
+          siteUrl: entry.siteUrl,
+          viewId: entry.viewId,
+          viewTitle: entry.viewTitle
         };
       });
 
@@ -98,7 +113,7 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
 
   private _displayNames(sources: ICalendarSource[]): { [calendarId: string]: string } {
     return sources.reduce((names, source) => {
-      names[source.id] = source.displayName;
+      names[calendarSourceKey(source)] = calendarSourceLabel(source);
       return names;
     }, {} as { [calendarId: string]: string });
   }
@@ -107,7 +122,7 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
     const parsed = this._parseCalendars(this.props.calendarsJson);
     const requestId = ++this._requestId;
     if (parsed.error || parsed.sources.length === 0) {
-      this.setState({ events: [], displayNames: this._displayNames(parsed.sources), error: parsed.error, loading: false });
+      this.setState({ events: [], displayNames: this._displayNames(parsed.sources), newEventLinks: [], error: parsed.error, loading: false });
       return;
     }
 
@@ -118,12 +133,13 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
     try {
       const calendarData = await this.props.loadEvents(parsed.sources, monthStart, monthEnd);
       if (requestId === this._requestId) {
-        this.setState({ events: calendarData.events, displayNames: calendarData.displayNames, loading: false });
+        this.setState({ events: calendarData.events, displayNames: calendarData.displayNames, newEventLinks: calendarData.newEventLinks || [], loading: false });
       }
     } catch (error) {
       if (requestId === this._requestId) {
         this.setState({
           events: [],
+          newEventLinks: [],
           loading: false,
           error: error instanceof Error ? error.message : 'Events could not be loaded.'
         });
@@ -149,6 +165,19 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
     return `${date.getFullYear()}-${('0' + (date.getMonth() + 1)).slice(-2)}-${('0' + date.getDate()).slice(-2)}`;
   }
 
+  private _openEvent = (click: React.MouseEvent<HTMLAnchorElement>, event: ICalendarEvent): void => {
+    if (click.button !== 0 || click.ctrlKey || click.metaKey || click.shiftKey || click.altKey) {
+      return;
+    }
+    click.preventDefault();
+    click.stopPropagation();
+    this.setState({ selectedEvent: event });
+  };
+
+  private _dismissEvent = (): void => {
+    this.setState({ selectedEvent: undefined });
+  };
+
   public render(): React.ReactElement<ICalendarOverlaysProps> {
     const parsed = this._parseCalendars(this.props.calendarsJson);
     const firstDay = new Date(this.state.month.getFullYear(), this.state.month.getMonth(), 1);
@@ -158,6 +187,9 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
     ));
     const visibleEvents = this.state.events.filter(event => this.state.visibleCalendarIds.indexOf(event.calendarId) >= 0);
     const now = new Date();
+    const selectedEvent = this.state.selectedEvent;
+    const formUrl = selectedEvent ? new URL(selectedEvent.itemUrl) : undefined;
+    formUrl?.searchParams.set('IsDlg', '1');
 
     return (
       <section className={styles.calendarOverlays} aria-label="SharePoint calendar overlays">
@@ -179,7 +211,49 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
               onClick={() => this._changeMonth(1)}
             />
           </div>
-          <button type="button" className={styles.todayButton} onClick={() => this.setState({ month: new Date(now.getFullYear(), now.getMonth(), 1) }, () => this._loadMonth())}>Today</button>
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.todayButton} onClick={() => this.setState({ month: new Date(now.getFullYear(), now.getMonth(), 1) }, () => this._loadMonth())}>Today</button>
+            {parsed.sources.length > 0 && (
+              <IconButton
+                className={styles.navigationButton}
+                ariaLabel="Refresh events"
+                title="Refresh events"
+                iconProps={{ iconName: 'Refresh' }}
+                disabled={this.state.loading}
+                onClick={() => this._loadMonth()}
+              />
+            )}
+            {this.state.newEventLinks.length === 1 && (
+              <DefaultButton
+                text="Add event"
+                iconProps={{ iconName: 'Add' }}
+                href={this.state.newEventLinks[0].url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-interception="off"
+                onClick={click => click.stopPropagation()}
+                title={`Add event to ${this.state.newEventLinks[0].title} (${this.state.newEventLinks[0].siteTitle}) (opens in a new tab)`}
+                disabled={this.state.loading}
+              />
+            )}
+            {this.state.newEventLinks.length > 1 && (
+              <DefaultButton
+                text="Add event"
+                iconProps={{ iconName: 'Add' }}
+                disabled={this.state.loading}
+                menuProps={{ items: this.state.newEventLinks.map(link => ({
+                  key: link.key,
+                  text: `${link.title} (${link.siteTitle})`,
+                  href: link.url,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  'data-interception': 'off',
+                  onClick: click => click?.stopPropagation(),
+                  title: `Add event to ${link.title} (${link.siteTitle}) (opens in a new tab)`
+                })) }}
+              />
+            )}
+          </div>
         </header>
 
         {parsed.error && <div className={styles.messageError} role="alert">{parsed.error}</div>}
@@ -190,17 +264,18 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
         {parsed.sources.length > 0 && (
           <nav className={styles.calendarFilters} aria-label="Show or hide calendars">
             {parsed.sources.map(source => {
-              const visible = this.state.visibleCalendarIds.indexOf(source.id) >= 0;
+              const sourceKey = calendarSourceKey(source);
+              const visible = this.state.visibleCalendarIds.indexOf(sourceKey) >= 0;
               return (
                 <button
-                  key={source.id}
+                  key={sourceKey}
                   type="button"
                   className={visible ? styles.calendarFilter : styles.calendarFilterHidden}
                   aria-pressed={visible}
-                  onClick={() => this._toggleCalendar(source.id)}
+                  onClick={() => this._toggleCalendar(sourceKey)}
                 >
                   <span className={styles.swatch} style={{ backgroundColor: source.color }} />
-                  {this.state.displayNames[source.id] || source.displayName}
+                  {this.state.displayNames[sourceKey] || calendarSourceLabel(source)}
                 </button>
               );
             })}
@@ -234,7 +309,10 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
                         className={styles.event}
                         href={event.itemUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
+                        aria-haspopup="dialog"
+                        data-interception="off"
+                        onClick={click => this._openEvent(click, event)}
                         title={`${event.title}${event.location ? ` - ${event.location}` : ''} (${event.calendarDisplayName})`}
                         style={{ backgroundColor: this._eventTint(event.color), borderLeftColor: event.color }}
                       >
@@ -248,6 +326,50 @@ export default class CalendarOverlays extends React.Component<ICalendarOverlaysP
             })}
           </div>
         )}
+        <Dialog
+          hidden={!selectedEvent}
+          onDismiss={this._dismissEvent}
+          minWidth={0}
+          maxWidth={960}
+          styles={{
+            main: {
+              width: 'calc(100vw - 32px)',
+              minWidth: 0,
+              maxWidth: 960,
+              selectors: {
+                '@media (min-width: 480px)': {
+                  width: 'calc(100vw - 32px)',
+                  minWidth: 0,
+                  maxWidth: 960
+                }
+              }
+            }
+          }}
+          dialogContentProps={{
+            type: DialogType.close,
+            title: selectedEvent?.title,
+            closeButtonAriaLabel: 'Close event'
+          }}
+          modalProps={{ isBlocking: false }}
+        >
+          {selectedEvent && (
+            <>
+              <iframe className={styles.eventForm} src={formUrl?.toString()} title={`Event display form: ${selectedEvent.title}`} />
+              <DialogFooter>
+                <DefaultButton
+                  text="Open in new tab"
+                  iconProps={{ iconName: 'OpenInNewWindow' }}
+                  href={selectedEvent.itemUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-interception="off"
+                  onClick={click => click.stopPropagation()}
+                />
+                <DefaultButton text="Close" onClick={this._dismissEvent} />
+              </DialogFooter>
+            </>
+          )}
+        </Dialog>
       </section>
     );
   }

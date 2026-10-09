@@ -17,16 +17,24 @@ import {
   IPropertyPaneField,
   PropertyPaneFieldType
 } from '@microsoft/sp-property-pane';
+import { ICalendarSource, calendarSourceKey, calendarSourceLabel } from '../components/ICalendarOverlaysProps';
 
 export interface ICalendarListOption {
   id: string;
   title: string;
 }
 
+export interface ICalendarViewOption {
+  id: string;
+  title: string;
+  isDefault: boolean;
+}
+
 export interface IPropertyPaneCalendarPickerProps {
   currentSiteUrl: string;
   selectedValue: string;
   loadEventLists: (siteUrl: string) => Promise<ICalendarListOption[]>;
+  loadListViews: (siteUrl: string, listId: string) => Promise<ICalendarViewOption[]>;
   loadCalendarDisplayName: (siteUrl: string, listId: string) => Promise<string>;
   onChanged: (propertyPath: string, value: string) => void;
 }
@@ -39,6 +47,10 @@ interface IPropertyPaneCalendarPickerState {
   calendars: IConfiguredCalendar[];
   calendarHexValues: { [key: string]: string };
   selectedListId: string;
+  views: ICalendarViewOption[];
+  selectedViewId: string;
+  loadingViews: boolean;
+  viewsLoaded: boolean;
   color: string;
   colorHex: string;
   colorHexError: string;
@@ -47,16 +59,18 @@ interface IPropertyPaneCalendarPickerState {
   message: string;
 }
 
-interface IConfiguredCalendar {
-  id: string;
+interface IConfiguredCalendar extends ICalendarSource {
   displayName: string;
-  color: string;
-  siteUrl?: string;
 }
 
 const palette = ['#176B59', '#B54708', '#175CD3', '#B42318', '#6941C6', '#0E7090', '#A15C07'];
 
-class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, IPropertyPaneCalendarPickerState> {
+export class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, IPropertyPaneCalendarPickerState> {
+  private _mounted: boolean = false;
+  private _listRequest: number = 0;
+  private _viewRequest: number = 0;
+  private _calendarRevision: number = 0;
+
   public constructor(props: IPropertyPaneCalendarPickerProps) {
     super(props);
     const calendars = this._parseValue(props.selectedValue);
@@ -70,6 +84,10 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
       calendars,
       calendarHexValues,
       selectedListId: '',
+      views: [],
+      selectedViewId: '',
+      loadingViews: false,
+      viewsLoaded: false,
       color: palette[0],
       colorHex: palette[0],
       colorHexError: '',
@@ -80,14 +98,32 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   }
 
   public componentDidMount(): void {
+    this._mounted = true;
     this._loadLists(this.props.currentSiteUrl).catch(() => undefined);
     this._refreshCalendarDisplayNames().catch(() => undefined);
   }
 
   public componentDidUpdate(previousProps: IPropertyPaneCalendarPickerProps): void {
     if (previousProps.selectedValue !== this.props.selectedValue) {
-      this.setState({ calendars: this._parseValue(this.props.selectedValue) });
+      this._calendarRevision++;
+      const calendars = this._parseValue(this.props.selectedValue);
+      const calendarHexValues = calendars.reduce((values, calendar) => {
+        values[this._calendarKey(calendar)] = calendar.color.toUpperCase();
+        return values;
+      }, {} as { [key: string]: string });
+      this.setState({ calendars, calendarHexValues });
     }
+    if (previousProps.currentSiteUrl !== this.props.currentSiteUrl) {
+      this._calendarRevision++;
+      this._loadLists(this.props.currentSiteUrl).catch(() => undefined);
+    }
+  }
+
+  public componentWillUnmount(): void {
+    this._mounted = false;
+    this._listRequest++;
+    this._viewRequest++;
+    this._calendarRevision++;
   }
 
   private _parseValue(value: string): IConfiguredCalendar[] {
@@ -96,7 +132,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
       if (!Array.isArray(parsed)) {
         return [];
       }
-      return parsed.filter((calendar): calendar is { id: string; name?: string; displayName?: string; color: string; siteUrl?: string } =>
+      return parsed.filter((calendar): calendar is ICalendarSource & { name?: string } =>
         !!calendar && typeof calendar.id === 'string' &&
         (typeof calendar.displayName === 'string' || typeof calendar.name === 'string') &&
         typeof calendar.color === 'string'
@@ -104,7 +140,9 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
         id: calendar.id,
         displayName: (calendar.displayName || calendar.name || '').trim(),
         color: calendar.color,
-        siteUrl: calendar.siteUrl
+        siteUrl: typeof calendar.siteUrl === 'string' ? calendar.siteUrl : undefined,
+        viewId: typeof calendar.viewId === 'string' && calendar.viewId ? calendar.viewId : undefined,
+        viewTitle: typeof calendar.viewTitle === 'string' ? calendar.viewTitle : undefined
       }));
     } catch {
       return [];
@@ -112,6 +150,10 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   }
 
   private _refreshCalendarDisplayNames = async (): Promise<void> => {
+    const selectedValue = this.props.selectedValue;
+    const currentSiteUrl = this.props.currentSiteUrl;
+    const revision = this._calendarRevision;
+    const stateValue = JSON.stringify(this.state.calendars);
     const calendars = this._parseValue(this.props.selectedValue);
     if (calendars.length === 0) {
       return;
@@ -129,6 +171,12 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
       }
     }));
 
+    if (!this._mounted || revision !== this._calendarRevision ||
+      selectedValue !== this.props.selectedValue || currentSiteUrl !== this.props.currentSiteUrl ||
+      stateValue !== JSON.stringify(this.state.calendars)) {
+      return;
+    }
+
     if (refreshed.some((calendar, index) => calendar.displayName !== calendars[index].displayName)) {
       this._saveCalendars(refreshed);
       this.setState({ calendars: refreshed });
@@ -140,6 +188,8 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   }
 
   private _loadLists = async (siteUrl: string): Promise<void> => {
+    const request = ++this._listRequest;
+    this._viewRequest++;
     let canonicalUrl: string;
     try {
       canonicalUrl = this._canonicalSiteUrl(siteUrl);
@@ -147,20 +197,30 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
         throw new Error('Only sites in this SharePoint tenant can be selected.');
       }
     } catch (error) {
-      this.setState({ siteUrl, lists: [], selectedListId: '', loading: false, error: error instanceof Error ? error.message : 'Enter a valid site URL.' });
+      this.setState({ siteUrl, lists: [], selectedListId: '', views: [], selectedViewId: '', loadingViews: false, viewsLoaded: false, loading: false, error: error instanceof Error ? error.message : 'Enter a valid site URL.' });
       return;
     }
 
-    this.setState({ siteUrl: canonicalUrl, lists: [], selectedListId: '', loading: true, error: '', message: '' });
+    this.setState({ siteUrl: canonicalUrl, lists: [], selectedListId: '', views: [], selectedViewId: '', loadingViews: false, viewsLoaded: false, loading: true, error: '', message: '' });
     try {
       const lists = await this.props.loadEventLists(canonicalUrl);
+      if (!this._mounted || request !== this._listRequest) {
+        return;
+      }
       this.setState({
         lists,
         selectedListId: lists.length > 0 ? lists[0].id : '',
         loading: false,
         message: lists.length > 0 ? '' : 'No accessible Events lists (template 106) were found on this site.'
+      }, () => {
+        if (this._mounted && request === this._listRequest && lists.length > 0) {
+          this._loadViews(canonicalUrl, lists[0].id).catch(() => undefined);
+        }
       });
     } catch (error) {
+      if (!this._mounted || request !== this._listRequest) {
+        return;
+      }
       this.setState({
         loading: false,
         error: error instanceof Error ? error.message : 'Could not load Events lists from this site.'
@@ -168,29 +228,58 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
     }
   };
 
+  private _loadViews = async (siteUrl: string, listId: string): Promise<void> => {
+    const request = ++this._viewRequest;
+    const listRequest = this._listRequest;
+    this.setState({ selectedListId: listId, selectedViewId: '', views: [], viewsLoaded: false, loadingViews: !!listId, error: '', message: '' });
+    if (!listId) {
+      return;
+    }
+    try {
+      const views = await this.props.loadListViews(siteUrl, listId);
+      if (!this._mounted || request !== this._viewRequest || listRequest !== this._listRequest) {
+        return;
+      }
+      this.setState({ views, loadingViews: false, viewsLoaded: true });
+    } catch (error) {
+      if (!this._mounted || request !== this._viewRequest || listRequest !== this._listRequest) {
+        return;
+      }
+      this.setState({ loadingViews: false, viewsLoaded: false, error: error instanceof Error ? error.message : 'Could not load views for this Events list.' });
+    }
+  };
+
+  private _setSiteUrl = (siteUrl: string): void => {
+    this._listRequest++;
+    this._viewRequest++;
+    this.setState({ siteUrl, lists: [], selectedListId: '', views: [], selectedViewId: '', loading: false, loadingViews: false, viewsLoaded: false, message: '', error: '' });
+  };
+
   private _addCalendar = (): void => {
     const selectedList = this.state.lists.find(list => list.id === this.state.selectedListId);
-    if (!selectedList) {
+    const selectedView = this.state.views.find(view => view.id === this.state.selectedViewId);
+    if (!selectedList || this.state.loading || this.state.loadingViews || !this.state.viewsLoaded || this.state.error ||
+      (this.state.selectedViewId && !selectedView) || !/^#[0-9A-F]{6}$/i.test(this.state.colorHex)) {
       return;
     }
 
-    const duplicate = this.state.calendars.some(calendar =>
-      calendar.id.toLowerCase() === selectedList.id.toLowerCase() &&
-      (calendar.siteUrl || this.props.currentSiteUrl).toLowerCase() === this.state.siteUrl.toLowerCase()
-    );
+    const source: IConfiguredCalendar = {
+      id: selectedList.id,
+      displayName: selectedList.title,
+      color: this.state.color,
+      siteUrl: this.state.siteUrl,
+      viewId: selectedView ? selectedView.id : undefined,
+      viewTitle: selectedView ? selectedView.title : undefined
+    };
+    const duplicate = this.state.calendars.some(calendar => this._calendarKey(calendar) === this._calendarKey(source));
     if (duplicate) {
       this.setState({ message: 'That calendar is already added.' });
       return;
     }
 
-    const calendars = this.state.calendars.concat({
-      id: selectedList.id,
-      displayName: selectedList.title,
-      color: this.state.color,
-      siteUrl: this.state.siteUrl
-    });
+    const calendars = this.state.calendars.concat(source);
     this._saveCalendars(calendars);
-    this.setState({ calendars, message: `${selectedList.title} added.`, error: '' });
+    this.setState({ calendars, message: `${calendarSourceLabel(source)} added.`, error: '' });
   };
 
   private _removeCalendar = (index: number): void => {
@@ -212,7 +301,12 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   };
 
   private _calendarKey(calendar: IConfiguredCalendar): string {
-    return `${calendar.siteUrl || this.props.currentSiteUrl}|${calendar.id}`.toLowerCase();
+    return calendarSourceKey({
+      ...calendar,
+      siteUrl: (calendar.siteUrl || this.props.currentSiteUrl).trim().replace(/\/+$/, ''),
+      id: calendar.id.trim().replace(/[{}]/g, ''),
+      viewId: calendar.viewId ? calendar.viewId.trim().replace(/[{}]/g, '') : undefined
+    });
   }
 
   private _setNewColorHex = (value: string): void => {
@@ -251,6 +345,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   };
 
   private _saveCalendars(calendars: IConfiguredCalendar[]): void {
+    this._calendarRevision++;
     this.props.onChanged('calendarsJson', JSON.stringify(calendars));
   }
 
@@ -264,6 +359,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
   }
 
   public render(): React.ReactElement<IPropertyPaneCalendarPickerProps> {
+    const defaultView = this.state.views.find(view => view.isDefault);
     return (
       <Stack tokens={{ childrenGap: 12 }}>
         <Text variant="small">
@@ -274,7 +370,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
           label="Site address"
           type="url"
           value={this.state.siteUrl}
-          onChange={(_event, value) => this.setState({ siteUrl: value || '', lists: [], selectedListId: '', message: '', error: '' })}
+          onChange={(_event, value) => this._setSiteUrl(value || '')}
           placeholder="https://contoso.sharepoint.com/sites/team"
           styles={{ fieldGroup: { borderRadius: 4 } }}
         />
@@ -288,11 +384,26 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
         <Dropdown
           label="Events list"
           selectedKey={this.state.selectedListId || undefined}
-          onChange={(_event, option) => this.setState({ selectedListId: option ? String(option.key) : '' })}
+          onChange={(_event, option) => this._loadViews(this.state.siteUrl, option ? String(option.key) : '')}
           disabled={this.state.loading || this.state.lists.length === 0}
           options={this.state.lists.length > 0
             ? this.state.lists.map(list => ({ key: list.id, text: list.title }))
             : [{ key: '', text: 'No Events lists loaded' }]}
+          styles={{ dropdown: { borderRadius: 4 }, title: { borderRadius: 4 } }}
+        />
+
+        <Dropdown
+          label="List view"
+          selectedKey={this.state.selectedViewId}
+          onChange={(_event, option) => {
+            this._viewRequest++;
+            this.setState({ selectedViewId: option ? String(option.key) : '', message: '' });
+          }}
+          disabled={this.state.loading || this.state.loadingViews || !this.state.viewsLoaded}
+          options={[
+            { key: '', text: defaultView ? `Default view (${defaultView.title})` : 'Default view' },
+            ...this.state.views.map(view => ({ key: view.id, text: view.title }))
+          ]}
           styles={{ dropdown: { borderRadius: 4 }, title: { borderRadius: 4 } }}
         />
 
@@ -332,7 +443,7 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
         <PrimaryButton
           text="Add calendar"
           onClick={this._addCalendar}
-          disabled={!this.state.selectedListId || !/^#[0-9A-F]{6}$/i.test(this.state.colorHex)}
+          disabled={this.state.loading || this.state.loadingViews || !this.state.viewsLoaded || !!this.state.error || !this.state.selectedListId || !/^#[0-9A-F]{6}$/i.test(this.state.colorHex)}
           styles={{ root: { borderRadius: 4 } }}
         />
 
@@ -347,19 +458,19 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
               horizontal
               verticalAlign="center"
               tokens={{ childrenGap: 8 }}
-              key={`${calendar.siteUrl || this.props.currentSiteUrl}-${calendar.id}`}
+              key={this._calendarKey(calendar)}
               styles={{ root: { borderBottom: '1px solid #edf0ee', padding: '8px 0' } }}
             >
               <input
                 type="color"
                 value={calendar.color}
                 onChange={event => this._setCalendarColor(index, event.currentTarget.value)}
-                aria-label={`Change ${calendar.displayName} color`}
+                aria-label={`Change ${calendarSourceLabel(calendar)} color`}
                 style={{ border: 0, flex: '0 0 28px', height: 28, padding: 1, width: 28 }}
               />
               <TextField
                 value={this.state.calendarHexValues[this._calendarKey(calendar)] || calendar.color.toUpperCase()}
-                ariaLabel={`${calendar.displayName} hex color`}
+                ariaLabel={`${calendarSourceLabel(calendar)} hex color`}
                 maxLength={7}
                 onChange={(_event, value) => this._updateExistingColorDraft(calendar, value || '')}
                 onBlur={() => this._setExistingColorFromHex(index)}
@@ -372,12 +483,12 @@ class CalendarPicker extends React.Component<IPropertyPaneCalendarPickerProps, I
                 styles={{ root: { flex: '0 0 78px', width: 78 }, fieldGroup: { borderRadius: 4, height: 28 }, field: { padding: '2px 4px' } }}
               />
               <Stack styles={{ root: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' } }}>
-                <Text variant="small" block>{calendar.displayName}</Text>
+                <Text variant="small" block>{calendarSourceLabel(calendar)}</Text>
                 <Text variant="tiny" block>{this._siteLabel(calendar.siteUrl)}</Text>
               </Stack>
               <DefaultButton
                 text="Remove"
-                ariaLabel={`Remove ${calendar.displayName}`}
+                ariaLabel={`Remove ${calendarSourceLabel(calendar)}`}
                 onClick={() => this._removeCalendar(index)}
                 styles={{ root: { borderRadius: 4, minWidth: 0, padding: '0 7px' } }}
               />
@@ -417,6 +528,7 @@ export class PropertyPaneCalendarPicker implements IPropertyPaneField<IPropertyP
       currentSiteUrl: this.properties.currentSiteUrl,
       selectedValue: this.properties.selectedValue,
       loadEventLists: this.properties.loadEventLists,
+      loadListViews: this.properties.loadListViews,
       loadCalendarDisplayName: this.properties.loadCalendarDisplayName,
       onChanged: this.properties.onChanged
     });

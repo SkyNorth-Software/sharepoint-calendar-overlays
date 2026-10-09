@@ -10,7 +10,10 @@ import { SPHttpClient } from '@microsoft/sp-http';
 
 import CalendarOverlays from './components/CalendarOverlays';
 import type { ICalendarData, ICalendarEvent, ICalendarOverlaysProps, ICalendarSource } from './components/ICalendarOverlaysProps';
-import { PropertyPaneCalendarPicker, type ICalendarListOption } from './controls/PropertyPaneCalendarPicker';
+import { calendarSourceKey } from './components/ICalendarOverlaysProps';
+import { PropertyPaneCalendarPicker, type ICalendarListOption, type ICalendarViewOption } from './controls/PropertyPaneCalendarPicker';
+import { buildCalendarViewXml, loadCalendarViewItems, type ICalendarView } from './CalendarViewItems';
+import { buildCalendarEventLinks, type ICalendarListMetadata } from './CalendarEventLinks';
 
 export interface ICalendarOverlaysWebPartProps {
   calendarsJson: string;
@@ -96,6 +99,7 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
                   currentSiteUrl: this.context.pageContext.web.absoluteUrl,
                   selectedValue: this.properties.calendarsJson || '[]',
                   loadEventLists: siteUrl => this._loadEventLists(siteUrl),
+                  loadListViews: (siteUrl, listId) => this._loadListViews(siteUrl, listId),
                   loadCalendarDisplayName: (siteUrl, listId) => this._loadCalendarDisplayName(siteUrl, listId),
                   onChanged: (propertyPath, value) => this._onCalendarPickerChanged(propertyPath, value)
                 })
@@ -108,18 +112,31 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
   }
 
   private async _loadEvents(sources: ICalendarSource[], start: Date, end: Date): Promise<ICalendarData> {
+    const siteTitles = new Map<string, Promise<string>>();
     const responses = await Promise.all(sources.map(async source => {
       const siteUrl = source.siteUrl || this.context.pageContext.web.absoluteUrl;
+      if (new URL(siteUrl).origin !== new URL(this.context.pageContext.web.absoluteUrl).origin) {
+        throw new Error('Only sites in this SharePoint tenant can be selected.');
+      }
+      const canonicalSiteUrl = new URL(siteUrl).toString().replace(/\/$/, '');
+      const siteKey = canonicalSiteUrl.toLowerCase();
+      let siteTitle = siteTitles.get(siteKey);
+      if (!siteTitle) {
+        siteTitle = this._getCalendarJson<{ Title: string }>(`${canonicalSiteUrl}/_api/web?$select=Title`)
+          .then(web => web.Title)
+          .catch(() => 'Site name unavailable');
+        siteTitles.set(siteKey, siteTitle);
+      }
       const listEndpoint = `${siteUrl}/_api/web/lists(guid'${source.id}')`;
       const listResponse = await this.context.spHttpClient.get(
-        `${listEndpoint}?$select=Title,RootFolder/ServerRelativeUrl&$expand=RootFolder`,
+        `${listEndpoint}?$select=Title,DefaultNewFormUrl,EffectiveBasePermissions,RootFolder/ServerRelativeUrl&$expand=RootFolder`,
         SPHttpClient.configurations.v1
       );
       if (!listResponse.ok) {
         throw new Error(`Could not read calendar "${source.displayName}" (${listResponse.status}): ${await listResponse.text()}`);
       }
 
-      const listInfo = await listResponse.json() as { Title: string; RootFolder: { ServerRelativeUrl: string } };
+      const listInfo = await listResponse.json() as ICalendarListMetadata;
       const fieldsResponse = await this.context.spHttpClient.get(
         `${listEndpoint}/fields?$select=Title,InternalName,TypeAsString,Hidden&$filter=Hidden eq false`,
         SPHttpClient.configurations.v1
@@ -164,19 +181,23 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
       if (allDayField) {
         selectFields.push(this._odataFieldName(allDayField.InternalName));
       }
-      const filter = `${startName} le datetime'${end.toISOString()}' and ${endName} ge datetime'${start.toISOString()}'`;
-      const itemsUrl = `${listEndpoint}/items?$select=${selectFields.join(',')}&$filter=${encodeURIComponent(filter)}&$orderby=${startName}`;
-      const itemsResponse = await this.context.spHttpClient.get(itemsUrl, SPHttpClient.configurations.v1);
-      if (!itemsResponse.ok) {
-        throw new Error(
-          `Could not load events from "${listInfo.Title}" (${itemsResponse.status}). ` +
-          `The request used start field "${startField.Title}" and end field "${endField.Title}". ` +
-          `SharePoint response: ${await itemsResponse.text()}`
-        );
-      }
-
-      const payload = await itemsResponse.json() as { value?: Array<Record<string, unknown>>; d?: { results: Array<Record<string, unknown>> } };
-      const items = payload.value || payload.d?.results || [];
+      const viewPath = source.viewId ? `views(guid'${source.viewId}')` : 'DefaultView';
+      const view = await this._getCalendarJson<ICalendarView>(`${listEndpoint}/${viewPath}?$select=Id,Title,ListViewXml`);
+      const displayName = `${listInfo.Title} - ${view.Title}`;
+      const viewXml = buildCalendarViewXml(view.ListViewXml, startField.InternalName, endField.InternalName, start, end);
+      const items = await loadCalendarViewItems(listEndpoint, viewXml, selectFields,
+        url => this._getCalendarJson(url),
+        async (url, body) => {
+          const response = await this.context.spHttpClient.post(url, SPHttpClient.configurations.v1, {
+            headers: { Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata', 'OData-Version': '' },
+            body: JSON.stringify(body)
+          });
+          if (!response.ok) {
+            throw new Error(`Could not load view "${displayName}" (${response.status}): ${await response.text()}`);
+          }
+          return response.json();
+        });
+      items.sort((left, right) => new Date(String(left[startField.InternalName])).getTime() - new Date(String(right[startField.InternalName])).getTime());
       const events = items.map(item => {
         const rawStart = String(item[startField.InternalName]);
         const rawEnd = String(item[endField.InternalName]);
@@ -199,13 +220,13 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
             .toISOString().slice(0, 10)
           : undefined;
         return {
-          id: `${source.id}-${item.Id}`,
+          id: `${calendarSourceKey(source)}-${item.Id}`,
           title: String(item.Title || '(untitled event)'),
           start: eventStart,
           end: eventEnd,
           location: locationField ? String(item[locationField.InternalName] || '') : '',
-          calendarId: source.id,
-          calendarDisplayName: listInfo.Title,
+          calendarId: calendarSourceKey(source),
+          calendarDisplayName: displayName,
           color: source.color,
           itemUrl: `${new URL(listInfo.RootFolder.ServerRelativeUrl + '/DispForm.aspx?ID=' + item.Id, siteUrl).toString()}`,
           isAllDay,
@@ -214,16 +235,20 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
         };
       });
 
-      return { displayName: listInfo.Title, events };
+      return { displayName, events, id: source.id, siteUrl, siteTitle: await siteTitle, list: listInfo };
     }));
 
     const events: ICalendarEvent[] = [];
     const displayNames: { [calendarId: string]: string } = {};
     responses.forEach((calendar, index) => {
       events.push(...calendar.events);
-      displayNames[sources[index].id] = calendar.displayName;
+      displayNames[calendarSourceKey(sources[index])] = calendar.displayName;
     });
-    return { events, displayNames };
+    return {
+      events,
+      displayNames,
+      newEventLinks: buildCalendarEventLinks(responses, this.context.pageContext.web.absoluteUrl)
+    };
   }
 
   private async _loadCalendarDisplayName(siteUrl: string, listId: string): Promise<string> {
@@ -234,6 +259,25 @@ export default class CalendarOverlaysWebPart extends BaseClientSideWebPart<ICale
     }
     const list = await response.json() as { Title: string };
     return list.Title;
+  }
+
+  private async _getCalendarJson<T>(url: string): Promise<T> {
+    const response = await this.context.spHttpClient.get(url, SPHttpClient.configurations.v1, {
+      headers: { Accept: 'application/json;odata=nometadata', 'OData-Version': '' }
+    });
+    if (!response.ok) {
+      throw new Error(`Could not read calendar view or events (${response.status}). The selected view may be unavailable: ${await response.text()}`);
+    }
+    return response.json();
+  }
+
+  private async _loadListViews(siteUrl: string, listId: string): Promise<ICalendarViewOption[]> {
+    const payload = await this._getCalendarJson<{ value: Array<{ Id: string; Title: string; DefaultView: boolean; Hidden: boolean; PersonalView: boolean }> }>(
+      `${siteUrl}/_api/web/lists(guid'${listId}')/views?$select=Id,Title,DefaultView,Hidden,PersonalView`
+    );
+    return payload.value.filter(view => !view.Hidden && !view.PersonalView)
+      .map(view => ({ id: view.Id, title: view.Title, isDefault: view.DefaultView }))
+      .sort((left, right) => left.title.localeCompare(right.title));
   }
 
   private async _loadEventLists(siteUrl: string): Promise<ICalendarListOption[]> {

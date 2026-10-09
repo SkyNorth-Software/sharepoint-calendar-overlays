@@ -42,9 +42,18 @@
   width: 36px;
 }
 
-.todayButton {
+.headerActions {
   grid-column: 3;
   justify-self: end;
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.todayButton {
   background-color: "[theme:primaryButtonBackground, default: #176b59]";
   background-color: var(--calendar-overlays-primary-button-background, var(--primaryButtonBackground));
   border: 1px solid "[theme:primaryButtonBackground, default: #176b59]";
@@ -177,6 +186,15 @@
   }
 }
 
+.eventForm {
+  border: 0;
+  display: block;
+  height: 60vh;
+  max-height: 640px;
+  min-height: 240px;
+  width: 100%;
+}
+
 .moreEvents {
   color: "[theme:bodySubtext, default: #50615b]";
   color: var(--calendar-overlays-body-subtext, var(--bodySubtext));
@@ -207,6 +225,19 @@
   border-left-color: var(--calendar-overlays-error-text, var(--errorText));
   color: "[theme:errorText, default: #7a271a]";
   color: var(--calendar-overlays-error-text, var(--errorText));
+}
+
+@media (max-width: 850px) {
+  .header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .monthControls,
+  .headerActions {
+    grid-column: 1;
+    justify-self: center;
+  }
 }
 
 @media (max-width: 700px) {

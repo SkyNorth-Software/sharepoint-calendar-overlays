@@ -1,3 +1,5 @@
+import type { ICalendarNewEventLink } from '../CalendarEventLinks';
+
 export interface ICalendarOverlaysProps {
   calendarsJson: string;
   loadEvents: (sources: ICalendarSource[], start: Date, end: Date) => Promise<ICalendarData>;
@@ -6,6 +8,7 @@ export interface ICalendarOverlaysProps {
 export interface ICalendarData {
   events: ICalendarEvent[];
   displayNames: { [calendarId: string]: string };
+  newEventLinks: ICalendarNewEventLink[];
 }
 
 export interface ICalendarSource {
@@ -13,6 +16,16 @@ export interface ICalendarSource {
   displayName: string;
   color: string;
   siteUrl?: string;
+  viewId?: string;
+  viewTitle?: string;
+}
+
+export function calendarSourceKey(source: ICalendarSource): string {
+  return `${(source.siteUrl || '').replace(/\/$/, '')}|${source.id}|${source.viewId || 'default'}`.toLowerCase();
+}
+
+export function calendarSourceLabel(source: ICalendarSource): string {
+  return `${source.displayName} - ${source.viewTitle || 'Default view'}`;
 }
 
 export interface ICalendarEvent {
